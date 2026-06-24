@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky Spin Wheel - Ultimate Cloud Version</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: #1a1a2e;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: #16162a;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Form & Button Styles */
+        h2 { margin-bottom: 20px; color: #00fff0; }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: none;
+            border-radius: 8px;
+            background: #222244;
+            color: #fff;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #00fff0;
+            color: #1a1a2e;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 10px;
+        }
+        button:hover { background: #00b3a8; }
+        .error { color: #ff4d4d; font-size: 14px; margin-top: 5px; font-weight: bold; }
+
+        /* Dashboard Styles */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            background: #222244;
+            padding: 10px 15px;
+            border-radius: 8px;
+        }
+        .user-info { font-weight: bold; color: #00fff0; }
+        .points-info { font-weight: bold; color: #ffee00; }
+
+        /* Spin Wheel */
+        .wheel-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            margin: 30px auto;
+        }
+        .wheel-container::before {
+            content: '';
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 25px solid #ff4d4d;
+            z-index: 10;
+        }
+        canvas {
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(0,255,240,0.3);
+            transition: transform 4s cubic-bezier(0.1, 0.8, 0.1, 1);
+        }
+
+        /* Secret Store Area */
+        .store-section {
+            background: #1a2f26;
+            border: 2px solid #2ecc71;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+        .store-card {
+            background: #11221a;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 5px solid #2ecc71;
+            text-align: left;
+        }
+
+        /* Success Pop-up Modal */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background: #1f2d3d;
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 400px;
+            border: 2px solid #2ecc71;
+        }
+
+        /* Admin Panels Grid */
+        .admin-area {
+            margin-top: 30px;
+            padding: 20px;
+            background: #23153c;
+            border: 2px dashed #ff00ff;
+            border-radius: 12px;
+            text-align: left;
+        }
+        .admin-area h3 { color: #ff00ff; text-align: center; margin-bottom: 15px; }
+        
+        .admin-panel-box {
+            background: #2d1b4e;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #ff00ff;
+        }
+        .admin-panel-box h4 { margin-bottom: 5px; color: #ffee00; font-size: 15px; }
+
+        .history-box, .user-list-box {
+            background: #110822;
+            border: 1px solid #ff00ff;
+            border-radius: 8px;
+            max-height: 150px;
+            overflow-y: auto;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+        .history-item, .user-item {
+            padding: 6px 0;
+            border-bottom: 1px solid #2d1b4e;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .logout-btn { background: #ff4d4d; color: white; margin-top: 20px; }
+        .logout-btn:hover { background: #cc3333; }
+        .wa-btn { background: #25d366; color: white; margin-top: 15px; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- 1. HALAMAN LOGIN -->
+        <div id="auth-page">
+            <h2>Masuk / Buat Akun</h2>
+            <input type="text" id="username-input" placeholder="Masukkan Username..." autocomplete="off">
+            <div id="auth-error" class="error"></div>
+            <button onclick="handleAuth()">Masuk</button>
+        </div>
+
+        <!-- 2. HALAMAN UTAMA GAME -->
+        <div id="game-page" class="hidden">
+            <div class="status-bar">
+                <span class="user-info">Halo, <span id="display-username"></span></span>
+                <span class="points-info">Poin: <span id="display-points">0</span></span>
+            </div>
+
+            <!-- Lock Info Broadcast -->
+            <div id="lock-msg" class="error hidden" style="margin-bottom:15px; font-size:16px;">⚠️ SISTEM SPIN SEDANG DI-PAUSE OLEH ADMIN ⚠️</div>
+
+            <div class="wheel-container">
+                <canvas id="wheel" width="320" height="320"></canvas>
+            </div>
+
+            <button id="spin-btn" onclick="spinWheel()">SPIN (5 Poin)</button>
+            <div id="spin-result" style="margin-top: 15px; font-weight: bold; font-size: 16px; white-space: pre-line;"></div>
+
+            <!-- SECRET STORE SECTION -->
+            <div id="store-section" class="store-section hidden">
+                <h3 style="color:#2ecc71; margin-bottom:10px;">🏪 SECRET STORE (TERBATAS)</h3>
+                <div class="store-card">
+                    <h4 id="store-item-name" style="color:#00fff0;">Memuat Item...</h4>
+                    <p style="font-size:14px; margin:5px 0;">Harga: <span style="color:#ffee00; font-weight:bold;" id="store-item-cost">0</span> Koin</p>
+                    <p style="font-size:13px; color:#aaa;">Sisa Slot Stok: <span id="store-item-stock" style="color:#ff4d4d; font-weight:bold;">0</span>/3</p>
+                    <button id="buy-store-btn" onclick="buyStoreItem()" style="background:#2ecc71; color:white; margin-top:10px;">Tukarkan Koin</button>
+                </div>
+                <div id="store-error" class="error"></div>
+            </div>
+
+            <!-- PANEL UTAMA ADMIN (Khusus admin12333) -->
+            <div id="admin-area" class="admin-area hidden">
+                <h3>PANEL KONTROL ADMIN (ULTIMATE)</h3>
+                
+                <!-- Kontrol Secret Store -->
+                <div class="admin-panel-box" style="border-left-color: #2ecc71;">
+                    <h4 style="color: #2ecc71;">⚙️ Atur Kontrol Secret Store</h4>
+                    <input type="text" id="admin-store-name" placeholder="Nama Item (Contoh: 70 Diamond)">
+                    <input type="number" id="admin-store-cost" placeholder="Harga Koin (Contoh: 50)">
+                    <input type="number" id="admin-store-stock" placeholder="Jumlah Stok Maksimal (Contoh: 3)">
+                    <button onclick="setSecretStore()" style="background:#2ecc71; color:white;">Buka & Update Secret Store</button>
+                    <button onclick="closeSecretStore()" style="background:#e74c3c; color:white; margin-top:5px;">Tutup Toko Rahasia</button>
+                </div>
+
+                <!-- Kontrol Probabilitas / Persentase Zonk -->
+                <div class="admin-panel-box">
+                    <h4>⚙️ Atur Tingkat Kesulitan Zonk</h4>
+                    <label style="font-size:12px; color:#aaa;">Bobot Zonk saat ini (Bawaan: 90, Makin tinggi makin susah):</label>
+                    <input type="number" id="admin-zonk-weight" placeholder="Masukkan Bobot Zonk (1-100)">
+                    <button onclick="setZonkWeight()" style="background:#ff00ff; color:white;">Simpan Pengaturan Zonk</button>
+                </div>
+
+                <!-- Jeda / Pause Spin -->
+                <div class="admin-panel-box">
+                    <h4>⏸️ Status Sistem Operasional Roda</h4>
+                    <button id="btn-toggle-lock" onclick="toggleSpinLock()" style="background:#f39c12; color:white;">Pause Game Untuk Semua User</button>
+                </div>
+
+                <!-- Manipulasi Koin User -->
+                <div class="admin-panel-box">
+                    <h4>👤 Transfer / Modifikasi Koin Individu</h4>
+                    <input type="text" id="target-user" placeholder="Username Target (Ketik Sama Persis)...">
+                    <input type="number" id="gift-amount" placeholder="Jumlah Koin...">
+                    <button onclick="sendPoints()" style="background: #ff00ff; color: white; width:48%; display:inline-block;">+ Tambah</button>
+                    <button onclick="reducePoints()" style="background: #e74c3c; color: white; width:48%; display:inline-block; float:right;">- Kurangi</button>
+                </div>
+
+                <!-- Fitur Massal -->
+                <div class="admin-panel-box">
+                    <h4>👥 Aksi Massal Seluruh User</h4>
+                    <input type="number" id="mass-amount" placeholder="Koin Massal...">
+                    <button onclick="addMassPoints()" style="background: #2ecc71; color: white; margin-bottom:5px;">Bagi Koin ke Semua Akun</button>
+                    <button onclick="resetAllPoints()" style="background: #e74c3c; color: white;">Amputasi / Reset Semua Poin ke 0</button>
+                </div>
+
+                <!-- Daftar User Terdaftar & Fitur Ban -->
+                <div class="admin-panel-box" style="border-left-color: #3498db;">
+                    <h4 style="color:#3498db;">📊 Daftar Pemain Terdaftar & Ban Akses</h4>
+                    <div id="admin-user-list" class="user-list-box"></div>
+                </div>
+
+                <!-- Log Riwayat Global -->
+                <div class="admin-panel-box" style="border-left-color: #00fff0;">
+                    <h4 style="color: #00fff0;">📜 Riwayat Global Hadiah & Reset Log</h4>
+                    <div id="global-history" class="history-box"></div>
+                    <button onclick="clearGlobalHistory()" style="background:#e74c3c; color:white; font-size:12px; padding:5px; margin-top:5px;">Bersihkan Seluruh Riwayat Log</button>
+                </div>
+
+                <div id="admin-msg" class="error" style="color: #00fff0; text-align: center; margin-top: 10px;"></div>
+            </div>
+
+            <button class="logout-btn" onclick="logout()">Keluar Akun</button>
+        </div>
+    </div>
+
+    <!-- NOTIFIKASI POP-UP BERHASIL TUKAR -->
+    <div id="success-modal" class="modal hidden">
+        <div class="modal-content">
+            <img src="https://cdn-icons-png.flaticon.com/512/148/148767.png" width="80" style="margin-bottom:15px;" alt="Success">
+            <h3 style="color:#2ecc71;">PENUKARAN BERHASIL!</h3>
+            <p id="modal-details" style="font-size:14px; margin:15px 0; color:#fff; line-height:1.5; white-space:pre-line;"></p>
+            <p style="font-size:12px; color:#ff4d4d; font-weight:bold;">Silakan klik tombol di bawah untuk klaim via WhatsApp Admin!</p>
+            <button id="modal-wa-btn" class="wa-btn" onclick="redirectToWA()">Hubungi Admin via WhatsApp</button>
+            <button onclick="closeModal()" style="background:#7f8c8d; color:white; font-size:12px; padding:6px; margin-top:10px;">Tutup</button>
+        </div>
+    </div>
+
+    <!-- Firebase SDK Libraries -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // === KONFIGURASI FIREBASE CLOUD ASLI ANDA ===
+        const firebaseConfig = {
+            apiKey: "AIzaSyCk2Rar1lSaQGiyt_aTTnqFrf8gq7iX760",
+            authDomain: "testspin-1224a.firebaseapp.com",
+            databaseURL: "https://testspin-1224a-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "testspin-1224a",
+            storageBucket: "testspin-1224a.firebasestorage.app",
+            messagingSenderId: "892027176934",
+            appId: "1:892027176934:web:376f5a3eb4ed181972b827"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // Data Inti Struktur Sistem & Probabilitas Hadiah Bawaan
+        let prizes = [
+            { name: "Zonk", weight: 90 },
+            { name: "70 Diamond", weight: 3 },
+            { name: "Uang 20 Ribu", weight: 2 },
+            { name: "Uang 5 Ribu", weight: 4 },
+            { name: "Akun SG", weight: 1 }
+        ];
+        const colors = ["#34495e", "#9b59b6", "#e67e22", "#111", "#e74c3c"];
+        const days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+        
+        let currentUser = null;
+        let isSpinning = false;
+        let isGameLocked = false;
+        let currentStoreItem = null;
+        let textWAWhatsAppGlobal = "";
+
+        // Render Sistem Roda
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const size = prizes.length;
+        const arc = Math.PI * 2 / size;
+
+        function drawWheel() {
+            for (let i = 0; i < size; i++) {
+                const angle = i * arc;
+                ctx.fillStyle = colors[i];
+                ctx.beginPath();
+                ctx.moveTo(160, 160);
+                ctx.arc(160, 160, 160, angle, angle + arc);
+                ctx.lineTo(160, 160);
+                ctx.fill();
+
+                ctx.save();
+                ctx.fillStyle = "#fff";
+                ctx.translate(160, 160);
+                ctx.rotate(angle + arc / 2);
+                ctx.textAlign = "right";
+                ctx.font = "bold 14px Arial";
+                ctx.fillText(prizes[i].name, 140, 5);
+                ctx.restore();
+            }
+        }
+        drawWheel();
+
+        // Autentikasi Pengguna Cloud (Daftar Otomatis)
+        function handleAuth() {
+            const usernameInput = document.getElementById('username-input').value.trim(); 
+            const errorDiv = document.getElementById('auth-error');
+            
+            if (!usernameInput) {
+                errorDiv.innerText = "Username tidak boleh kosong!";
+                return;
+            }
+
+            // Mencegah karakter ilegal Firebase Key
+            const safeKey = usernameInput.toLowerCase().replace(/[.#$\[\]]/g, "");
+
+            database.ref('users/' + safeKey).once('value').then((snapshot) => {
+                if (snapshot.exists()) {
+                    currentUser = snapshot.val();
+                } else {
+                    currentUser = { username: usernameInput, key: safeKey, points: 0 };
+                    database.ref('users/' + safeKey).set(currentUser);
+                }
+                
+                errorDiv.innerText = "";
+                showGamePage();
+            });
+        }
+
+        function showGamePage() {
+            document.getElementById('auth-page').classList.add('hidden');
+            document.getElementById('game-page').classList.remove('hidden');
+            document.getElementById('display-username').innerText = currentUser.username;
+
+            // 1. Sync Poin Realtime
+            database.ref('users/' + currentUser.key + '/points').on('value', (snapshot) => {
+                if(snapshot.exists()) {
+                    currentUser.points = snapshot.val();
+                    document.getElementById('display-points').innerText = currentUser.points;
+                }
+            });
+
+            // 2. Sync Kunci Pause Global
+            database.ref('system/isLocked').on('value', (snapshot) => {
+                isGameLocked = snapshot.val() || false;
+                const lockMsg = document.getElementById('lock-msg');
+                const btnLockAdmin = document.getElementById('btn-toggle-lock');
+                
+                if (isGameLocked) {
+                    lockMsg.classList.remove('hidden');
+                    if(btnLockAdmin) btnLockAdmin.innerText = "Resume / Aktifkan Game";
+                } else {
+                    lockMsg.classList.add('hidden');
+                    if(btnLockAdmin) btnLockAdmin.innerText = "Pause Game Untuk Semua User";
+                }
+            });
+
+            // 3. Sync Dynamic Zonk Weight
+            database.ref('system/zonkWeight').on('value', (snapshot) => {
+                if(snapshot.exists()) {
+                    prizes[0].weight = parseInt(snapshot.val());
+                }
+            });
+
+            // 4. Sync Secret Store Event
+            database.ref('system/secretStore').on('value', (snapshot) => {
+                const storeSec = document.getElementById('store-section');
+                if (snapshot.exists() && snapshot.val().active === true) {
+                    currentStoreItem = snapshot.val();
+                    document.getElementById('store-item-name').innerText = currentStoreItem.name;
+                    document.getElementById('store-item-cost').innerText = currentStoreItem.cost;
+                    document.getElementById('store-item-stock').innerText = currentStoreItem.stock;
+                    storeSec.classList.remove('hidden');
+                } else {
+                    storeSec.classList.add('hidden');
+                }
+            });
+
+            // 5. Otoritas Fitur Khusus Admin12333
+            if (currentUser.key === 'admin12333') {
+                document.getElementById('admin-area').classList.remove('hidden');
+                
+                // Monitor Riwayat Global
+                database.ref('history').on('value', (snapshot) => {
+                    const historyBox = document.getElementById('global-history');
+                    if (snapshot.exists()) {
+                        const historyData = [];
+                        snapshot.forEach((child) => { historyData.unshift(child.val()); });
+                        historyBox.innerHTML = historyData.map(item => `
+                            <div class="history-item">
+                                <span><strong>[${item.user}]</strong> ${item.prize}</span>
+                                <small style="color:#888;">${item.time}</small>
+                            </div>
+                        `).join('');
+                    } else {
+                        historyBox.innerHTML = `<div style="color: #777; text-align: center; padding-top: 10px;">Belum ada log.</div>`;
+                    }
+                });
+
+                // Monitor & Render Manajemen Daftar Semua User Terdaftar
+                database.ref('users').on('value', (snapshot) => {
+                    const userListBox = document.getElementById('admin-user-list');
+                    if(snapshot.exists()) {
+                        let htmlContent = "";
+                        snapshot.forEach((child) => {
+                            const u = child.val();
+                            htmlContent += `
+                                <div class="user-item">
+                                    <span>👤 <strong>${u.username}</strong> (${u.points} Koin)</span>
+                                    ${u.key !== 'admin12333' ? `<button onclick="banUser('${u.key}')" style="background:#e74c3c; font-size:11px; padding:3px 6px; width:auto; margin:0;">Banned</button>` : '<span style="color:#2ecc71; font-size:11px;">Admin</span>'}
+                                </div>
+                            `;
+                        });
+                        userListBox.innerHTML = htmlContent;
+                    }
+                });
+            } else {
+                document.getElementById('admin-area').classList.add('hidden');
+            }
+        }
+
+        // Logic Acak Bobot Roda
+        function getRandomPrizeIndex() {
+            const totalWeight = prizes.reduce((sum, prize) => sum + prize.weight, 0);
+            let random = Math.random() * totalWeight;
+            for (let i = 0; i < prizes.length; i++) {
+                if (random < prizes[i].weight) return i;
+                random -= prizes[i].weight;
+            }
+            return 0;
+        }
+
+        // Fitur Pemutaran Roda
+        function spinWheel() {
+            if (isSpinning) return;
+            if (isGameLocked && currentUser.key !== 'admin12333') {
+                alert("Sistem sedang di-pause oleh Admin!");
+                return;
+            }
+            if (currentUser.points < 5) {
+                document.getElementById('spin-result').style.color = '#ff4d4d';
+                document.getElementById('spin-result').innerText = "Poin tidak cukup! Butuh 5 poin.";
+                return;
+            }
+
+            isSpinning = true;
+            document.getElementById('spin-result').style.color = '#fff';
+            document.getElementById('spin-result').innerText = "Memutar...";
+            
+            const newPoints = currentUser.points - 5;
+            database.ref('users/' + currentUser.key + '/points').set(newPoints);
+
+            const prizeIndex = getRandomPrizeIndex();
+            const degreesPerSegment = 360 / size;
+            const targetAngle = 270 - (prizeIndex * degreesPerSegment) - (degreesPerSegment / 2);
+            const totalRotation = (360 * 5) + targetAngle;
+
+            canvas.style.transform = `rotate(${totalRotation}deg)`;
+
+            setTimeout(() => {
+                isSpinning = false;
+                const finalPrize = prizes[prizeIndex].name;
+                
+                const now = new Date();
+                const dayName = days[now.getDay()];
+                const dateString = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                const timeString = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                document.getElementById('spin-result').style.color = '#ffee00';
+                document.getElementById('spin-result').innerText = `Selamat! Anda mendapatkan:\n🎉 ${finalPrize} 🎉\n${dayName}, ${dateString} - Jam ${timeString}`;
+                
+                database.ref('history').push({
+                    user: currentUser.username,
+                    prize: finalPrize,
+                    time: `${dayName}, ${dateString} ${timeString}`
+                });
+
+                canvas.style.transition = 'none';
+                canvas.style.transform = `rotate(${targetAngle}deg)`;
+                setTimeout(() => { canvas.style.transition = 'transform 4s cubic-bezier(0.1, 0.8, 0.1, 1)'; }, 50);
+            }, 4000);
+        }
+
+        // AKSI PEMBELIAN ITEM DI SECRET STORE
+        function buyStoreItem() {
+            if (!currentStoreItem) return;
+            const errDiv = document.getElementById('store-error');
+            errDiv.innerText = "";
+
+            if (currentStoreItem.stock <= 0) {
+                errDiv.innerText = "Gagal! Stok item di Secret Store sudah habis.";
+                return;
+            }
+            if (currentUser.points < currentStoreItem.cost) {
+                errDiv.innerText = "Gagal! Koin Anda tidak mencukupi untuk menukar item ini.";
+                return;
+            }
+
+            // Mengunci transaksi menggunakan Firebase Transaction agar valid saat diklik barengan
+            const storeRef = database.ref('system/secretStore/stock');
+            storeRef.transaction((currentStock) => {
+                if (currentStock > 0) {
+                    return currentStock - 1;
+                }
+                return; // Batalkan transaksi jika stok mendadak 0
+            }, (error, committed, snapshot) => {
+                if (committed) {
+                    // Potong koin pembeli
+                    const sisaKoin = currentUser.points - currentStoreItem.cost;
+                    database.ref('users/' + currentUser.key + '/points').set(sisaKoin);
+
+                    // Ambil Waktu Transaksi Berhasil
+                    const now = new Date();
+                    const hariIni = days[now.getDay()];
+                    const tgl = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                    const jam = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                    // Format Data Unik String Kode Verifikasi Klaim
+                    const itemClaimed = currentStoreItem.name;
+                    const generatedSecretCode = `${hariIni.toUpperCase()}-${tgl.replace(/\//g, "")}-${jam.replace(/:/g, "")}-${currentUser.username.toUpperCase()}`;
+
+                    // Tampilkan Notifikasi Gambar Berhasil Berbentuk Modal Pop-up
+                    document.getElementById('modal-details').innerText = `Item: ${itemClaimed}\nWaktu: ${hariIni}, ${tgl} - ${jam} WIB\n\nKode Verifikasi:\n${generatedSecretCode}`;
+                    document.getElementById('success-modal').classList.remove('hidden');
+
+                    // Setup Teks mentah WhatsApp Otomatis ke Target Nomor
+                    const teksWA = `min aku dapet hadiah ${itemClaimed} ini kodenya ${hariIni}, ${tgl} ${jam} ${currentUser.username}`;
+                    textWAWhatsAppGlobal = encodeURIComponent(teksWA);
+
+                    // Catat ke log server global
+                    database.ref('history').push({
+                        user: currentUser.username,
+                        prize: `[STORE] Membeli ${itemClaimed}`,
+                        time: `${hariIni}, ${tgl} ${jam}`
+                    });
+                } else {
+                    errDiv.innerText = "Gagal menukar! Silakan coba lagi.";
+                }
+            });
+        }
+
+        function redirectToWA() {
+            window.open(`https://wa.me/6282278325428?text=${textWAWhatsAppGlobal}`, '_blank');
+        }
+
+        function closeModal() {
+            document.getElementById('success-modal').classList.add('hidden');
+        }
+
+        // PANEL ADMIN: Buka & Update Secret Store
+        function setSecretStore() {
+            const name = document.getElementById('admin-store-name').value.trim();
+            const cost = parseInt(document.getElementById('admin-store-cost').value);
+            const stock = parseInt(document.getElementById('admin-store-stock').value);
+            const msg = document.getElementById('admin-msg');
+
+            if (!name || isNaN(cost) || isNaN(stock)) {
+                msg.innerText = "Semua input data store wajib diisi!";
+                return;
+            }
+
+            database.ref('system/secretStore').set({
+                active: true,
+                name: name,
+                cost: cost,
+                stock: stock
+            });
+            msg.innerText = "Secret Store Berhasil Diaktifkan Ke Seluruh Player!";
+        }
+
+        function closeSecretStore() {
+            database.ref('system/secretStore/active').set(false);
+            document.getElementById('admin-msg').innerText = "Secret Store Berhasil Ditutup.";
+        }
+
+        // PANEL ADMIN: Ganti Persentase Bobot Zonk
+        function setZonkWeight() {
+            const weight = parseInt(document.getElementById('admin-zonk-weight').value);
+            if (isNaN(weight) || weight < 1 || weight > 500) return;
+            database.ref('system/zonkWeight').set(weight);
+            document.getElementById('admin-msg').innerText = `Bobot Zonk Berhasil diubah ke: ${weight}`;
+        }
+
+        // PANEL ADMIN: Sakelar Jeda Operasional Game
+        function toggleSpinLock() {
+            database.ref('system/isLocked').set(!isGameLocked);
+        }
+
+        // PANEL ADMIN: Fitur Banned / Hapus Akun Permanen
+        function banUser(userKey) {
+            if(confirm(`Apakah Anda yakin ingin menghapus/banned akun "${userKey}" secara permanen?`)) {
+                database.ref('users/' + userKey).remove();
+                document.getElementById('admin-msg').innerText = `Akun ${userKey} Berhasil Dihapus.`;
+            }
+        }
+
+        // PANEL ADMIN: Kirim Koin Individu (Fixed & Case-Insensitive)
+        function sendPoints() {
+            const target = document.getElementById('target-user').value.trim().toLowerCase().replace(/[.#$\[\]]/g, "");
+            const amount = parseInt(document.getElementById('gift-amount').value);
+            const msg = document.getElementById('admin-msg');
+
+            if(!target || isNaN(amount) || amount <= 0) return;
+
+            database.ref('users/' + target).once('value').then(snapshot => {
+                if(snapshot.exists()){
+                    const cur = snapshot.val().points || 0;
+                    database.ref('users/' + target + '/points').set(cur + amount);
+                    msg.style.color = '#00fff0';
+                    msg.innerText = `Sukses menambah ${amount} koin ke ${snapshot.val().username}!`;
+                } else {
+                    msg.style.color = '#ff4d4d';
+                    msg.innerText = `User "${target}" tidak ditemukan!`;
+                }
+            });
+        }
+
+        // PANEL ADMIN: Potong Koin Individu
+        function reducePoints() {
+            const target = document.getElementById('target-user').value.trim().toLowerCase().replace(/[.#$\[\]]/g, "");
+            const amount = parseInt(document.getElementById('gift-amount').value);
+            const msg = document.getElementById('admin-msg');
+
+            if(!target || isNaN(amount) || amount <= 0) return;
+
+            database.ref('users/' + target).once('value').then(snapshot => {
+                if(snapshot.exists()){
+                    const cur = snapshot.val().points || 0;
+                    database.ref('users/' + target + '/points').set(Math.max(0, cur - amount));
+                    msg.style.color = '#ff4d4d';
+                    msg.innerText = `Sukses memotong ${amount} koin dari ${snapshot.val().username}!`;
+                } else {
+                    msg.style.color = '#ff4d4d';
+                    msg.innerText = `User tidak ditemukan!`;
+                }
+            });
+        }
+
+        // PANEL ADMIN: Tambah Poin Massal
+        function addMassPoints() {
+            const amount = parseInt(document.getElementById('mass-amount').value);
+            if (isNaN(amount) || amount <= 0) return;
+
+            database.ref('users').once('value').then(snapshot => {
+                if(snapshot.exists()) {
+                    snapshot.forEach(child => {
+                        database.ref('users/' + child.key + '/points').set((child.val().points || 0) + amount);
+                    });
+                    document.getElementById('admin-msg').innerText = `Berhasil menambah ${amount} koin massal!`;
+                }
+            });
+        }
+
+        // PANEL ADMIN: Reset Semua Poin ke 0
+        function resetAllPoints() {
+            if (!confirm("Amputasi seluruh koin pemain menjadi 0?")) return;
+            database.ref('users').once('value').then(snapshot => {
+                if(snapshot.exists()) {
+                    snapshot.forEach(child => {
+                        database.ref('users/' + child.key + '/points').set(0);
+                    });
+                    document.getElementById('admin-msg').innerText = "Seluruh saldo koin user disapu bersih ke 0.";
+                }
+            });
+        }
+
+        // PANEL ADMIN: Clear Riwayat Log Global
+        function clearGlobalHistory() {
+            if(confirm("Bersihkan seluruh papan riwayat?")) {
+                database.ref('history').remove();
+            }
+        }
+
+        // Keluar Sesi Akun
+        function logout() {
+            database.ref('users/' + currentUser.key + '/points').off();
+            database.ref('system/isLocked').off();
+            database.ref('system/secretStore').off();
+            database.ref('system/zonkWeight').off();
+            if(currentUser.key === 'admin12333') {
+                database.ref('history').off();
+                database.ref('users').off();
+            }
+            currentUser = null;
+            document.getElementById('username-input').value = '';
+            document.getElementById('game-page').classList.add('hidden');
+            document.getElementById('auth-page').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
